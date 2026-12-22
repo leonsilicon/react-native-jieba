@@ -1,0 +1,68 @@
+name: Release
+
+# Publishes to npm when `yarn release` pushes a version tag. npm trusts this repository and this file
+# name (trusted publishing over OIDC), so there is no npm token, and the package carries provenance.
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8 # v5.0.0
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          submodules: recursive # cppjieba's headers and dictionaries are part of the package
+
+      - name: Check the tag
+        run: |
+          version=$(node -p "require('./package.json').version")
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::The tag is $GITHUB_REF_NAME, but package.json says $version."
+            exit 1
+          fi
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::$GITHUB_REF_NAME is not on main."
+            exit 1
+          fi
+
+      # No dependency cache here: another workflow could have written to it.
+      - name: Setup Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install dependencies
+        run: yarn install --immutable
+
+      - name: Lint files
+        run: yarn lint
+
+      - name: Typecheck files
+        run: yarn typecheck
+
+      - name: Build package
+        run: yarn prepare
+
+      - name: Check the package's contents
+        run: node ./scripts/verify-pack-contents.mjs
+
+      # Built and checked above, so the lifecycle scripts have nothing left to do.
+      - name: Publish to npm
+        run: npm publish --ignore-scripts --provenance --access public

@@ -119,11 +119,13 @@ Our pre-commit hooks verify that your commit message matches this format when co
 
 We use [release-it](https://github.com/release-it/release-it) to make it easier to publish new versions. It handles common tasks like bumping version based on semver, creating tags and releases etc.
 
-To publish new versions, run the following:
+To publish a new version, run the following on `main`:
 
 ```sh
 yarn release
 ```
+
+This pushes the version commit and a `v*` tag, and creates the GitHub release. The tag starts the [release workflow](.github/workflows/release.yml), which builds the package and publishes it to npm through [trusted publishing](https://docs.npmjs.com/trusted-publishers). Nobody needs an npm token.
 
 
 ### Scripts
