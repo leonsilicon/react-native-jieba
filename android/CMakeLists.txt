@@ -30,3 +30,11 @@ target_link_libraries(
     react_codegen_JiebaSpec
     fbjni
 )
+
+# The package ships its codegen output, generated for the oldest React Native it supports, and React
+# Native compiles that with -Werror. A newer version that merely deprecates something the code calls
+# (0.89: JavaTurboModule::invokeJavaMethod with a cachedMethodID) would then fail the app's build.
+# The target only exists when an app builds the package, where autolinking adds it before this file.
+if(TARGET react_codegen_JiebaSpec)
+  target_compile_options(react_codegen_JiebaSpec PRIVATE -Wno-error=deprecated-declarations)
+endif()
